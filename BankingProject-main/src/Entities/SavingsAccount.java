@@ -21,6 +21,16 @@ public class SavingsAccount extends Account{
         return minimumbalance;
     }
 
+    @Override
+    public BigDecimal getInterest_rate() {
+        return null;
+    }
+
+    @Override
+    public BigDecimal getMinimum_balance() {
+        return null;
+    }
+
     public SavingsAccount(String accountNo, String customerId, BigDecimal balance) {
         super(accountNo, customerId, AccountType.SAVINGS, balance);
         setType(AccountType.SAVINGS);
@@ -33,7 +43,7 @@ public class SavingsAccount extends Account{
         }
     }
 
-    public void withdraw(BigDecimal amount) {
+    public void withdraw(BigDecimal amount) throws InsufficientBalanceException {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Withdrawal amount must be positive");
         }
@@ -46,7 +56,7 @@ public class SavingsAccount extends Account{
         setBalance(getBalance().subtract(amount));
     }
 
-    public void transfer(Account toAccount, BigDecimal amount) {
+    public void transfer(Account toAccount, BigDecimal amount) throws InsufficientBalanceException {
         if (toAccount == null) {
             throw new IllegalArgumentException("Destination account cannot be null");
         }

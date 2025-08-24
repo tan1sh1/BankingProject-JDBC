@@ -23,7 +23,7 @@ public class CurrentAccount extends Account{
             throw new IllegalArgumentException("deposit amount must be positive");
         }
     }
-    public void withdraw(BigDecimal amount) {
+    public void withdraw(BigDecimal amount) throws InsufficientBalanceException {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Withdrawal amount must be positive");
         }
@@ -36,7 +36,7 @@ public class CurrentAccount extends Account{
         setBalance(getBalance().subtract(amount));
     }
 
-    public void transfer(Account toAccount, BigDecimal amount) {
+    public void transfer(Account toAccount, BigDecimal amount) throws InsufficientBalanceException {
         if (toAccount == null) {
             throw new IllegalArgumentException("Destination account cannot be null");
         }
@@ -57,6 +57,16 @@ public class CurrentAccount extends Account{
 
     @Override
     public BigDecimal getMinimalBalance() {
+        return null;
+    }
+
+    @Override
+    public BigDecimal getInterest_rate() {
+        return null;
+    }
+
+    @Override
+    public BigDecimal getMinimum_balance() {
         return null;
     }
 

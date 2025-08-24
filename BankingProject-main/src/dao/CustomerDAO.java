@@ -1,6 +1,5 @@
 package dao;
 
-
 import Entities.Customer;
 
 import java.sql.Connection;
@@ -20,11 +19,11 @@ public class CustomerDAO {
     public void createCustomer(Customer customer) throws SQLException {
         String sql = "INSERT INTO CUSTOMER (customer_id, name, email, phone, dob) VALUES (?, ?, ?, ?, ?)";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, customer.getCID());
+            stmt.setString(1, customer.getCustomerId());
             stmt.setString(2, customer.getName());
             stmt.setString(3, customer.getEmail());
             stmt.setString(4, customer.getPhone());
-            stmt.setDate(5, java.sql.Date.valueOf(LocalDate.parse(customer.getDob())));
+            stmt.setDate(5, java.sql.Date.valueOf(LocalDate.parse(customer.getDateOfBirth())));
             stmt.executeUpdate();
         }
     }

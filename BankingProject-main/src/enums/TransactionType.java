@@ -1,15 +1,14 @@
 package enums;
 
 public enum TransactionType {
-    DEPOSIT("deposit"),
-    WITHDRAW("withdraw"),
-    TRANSFER("transfer");
-
+    DEPOSIT("Deposit"),
+    WITHDRAWL("Withdraw"),
+    TRANSFER("Transfer");
 
     private final String displayName;
 
     TransactionType(String displayName){
-        this.displayName=displayName;
+        this.displayName = displayName;
     }
 
     public String getDisplayName() {
@@ -17,7 +16,7 @@ public enum TransactionType {
     }
 
     @Override
-    public String toString() {
+    public String toString(){
         return "TransactionType{" +
                 "displayName='" + displayName + '\'' +
                 '}';

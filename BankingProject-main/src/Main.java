@@ -1,16 +1,23 @@
+
+
 import Entities.*;
-import Exceptions.InsufficientBalanceException;
+import dao.AccountDAO;
+import dao.CustomerDAO;
+import dao.TransactionDAO;
 import enums.TransactionType;
 
 import java.math.BigDecimal;
-import java.sql.SQLOutput;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-//import Exception.*;
+import Exceptions.*;
+import util.DBConnection;
+
 
 public class Main {
     private static final Map<String, Customer> customers = new HashMap<>();
@@ -35,12 +42,9 @@ public class Main {
         }
     }
 
-
     private static void showMainMenu() {
-
-
         System.out.println("\n == MAIN MENU ==");
-        System.out.println("1. Register new customer");
+        System.out.println("1.Register new customer");
         System.out.println("2. Create account");
         System.out.println("3. Perform Transaction");
         System.out.println("4. view account details");
@@ -67,100 +71,9 @@ public class Main {
             case 5:
                 viewTransactionHistory();
                 break;
-
-            case 6:
-                System.out.println("exiting the system....Goodbye!!!");
-                System.exit(0);
-                break;
-
-            default:
-                System.out.println("invalid choice");
-
-
         }
 
     }
-    private static void registerCustomer() {
-
-        System.out.println("----Customer Registration---");
-        System.out.println("Enter customer id");
-        String customerId  = scanner.nextLine().trim();
-
-        if(customers.containsKey(customerId)){
-            System.out.println("Customer already exists");
-        }
-
-        System.out.println("Enter name");
-        String name = scanner.nextLine().trim();
-
-        System.out.println("Enter email");
-        String email = scanner.nextLine().trim();
-
-        System.out.println("Enter phone");
-        String phone = scanner.nextLine().trim();
-
-        System.out.println("Enter dob yyyy-MM-dd");
-        String dobStr = scanner.nextLine().trim();
-
-        //1LocalDate dateOfBirth;
-        LocalDate dateOfBirth;
-        try {
-            dateOfBirth = LocalDate.parse(dobStr, dateFormatter);
-        } catch (Exception e) {
-            System.out.println("Invalid date format. Registration failed.");
-            return;
-        }
-        Customer customer = new Customer(customerId, name, email, phone, dateOfBirth);
-        customers.put(customerId, customer);
-        System.out.println("Customer registered successfully.");
-    }
-
-    private static void createAccount() {
-        System.out.println("Creating new account");
-        System.out.println("Please enter customer id");
-        String customerId = scanner.nextLine().trim();
-
-        Customer customer = customers.get(customerId);
-        if(customer==null){
-            System.out.println("Customer not found");
-            return;
-        }
-        System.out.println("choose account type");
-
-        System.out.println("1. Savings Account(6% interest rate and min balance of Rs1000)");
-        System.out.println("2. Current Account(4% interest rate and no min balance");
-        System.out.println("select type");
-
-        int typeChoice = getInput();
-        Account account = null;
-        System.out.println("Enter initial balance");
-        String  balance = scanner.nextLine().trim();
-
-        try{
-            BigDecimal initialBalance = new BigDecimal(balance);
-            String accountNo = generateAccountNo();
-
-            switch(typeChoice){
-                case 1:
-                    account = new SavingsAccount(accountNo, customerId, initialBalance);
-                    break;
-                case 2:
-                    account = new CurrentAccount(accountNo, customerId,initialBalance);
-                    break;
-                default:
-                    System.out.println("invalid");
-                    return;
-            }
-            accounts.put(accountNo,account);
-            System.out.println("Congratulations!! accountNo is:"+accountNo);
-        }catch(NumberFormatException e){
-            System.out.println("invalid balance amount");
-        }
-    }
-    private static String generateAccountNo() {
-        return String.format("%10d", System.currentTimeMillis()%10000000000L);
-    }
-
 
 
 
@@ -191,110 +104,163 @@ public class Main {
 
 
 
+
     private static void performDeposit() {
         System.out.println("Enter account number");
         String accountNo = scanner.nextLine().trim();
 
-        Account account = accounts.get(accountNo);
-        if(account == null){
-            System.out.println("Account not found");
-            return;
-        }
-
         System.out.println("Enter deposit amount");
         String amountStr = scanner.nextLine().trim();
 
-        try{
+        try (Connection conn = DBConnection.getConnection()) {
             BigDecimal amount = new BigDecimal(amountStr);
-            account.deposit(amount);
 
+            conn.setAutoCommit(false); // start transaction
+            AccountDAO accountDAO = new AccountDAO(conn);
+            TransactionDAO txnDAO = new TransactionDAO(conn);
+
+            Account account = accountDAO.getAccountByNumber(accountNo);
+            if (account == null) {
+                System.out.println("Account not found");
+                return;
+            }
+
+            // update balance
+            account.setBalance(account.getBalance().add(amount));
+            accountDAO.updateBalance(account);
+
+            // log transaction
             String transactionId = generateTransactionId();
-            Transaction transaction = new Transaction(transactionId,accountNo, TransactionType.DEPOSIT, amount, LocalDateTime.now());
-            transactions.add(transaction);
+            Transaction transaction = new Transaction(transactionId, accountNo,
+                    TransactionType.DEPOSIT, amount, LocalDateTime.now());
+            txnDAO.saveTransaction(transaction);
 
-            System.out.println("Deposit was successful! New balance: "+account.getBalance());
-        }catch(NumberFormatException e){
-            System.out.println("Invalid Amount");
+            conn.commit(); // ✅ commit changes
+            System.out.println("Deposit successful! New balance: " + account.getBalance());
+
+        } catch (Exception e) {
+            System.out.println("Error during deposit: " + e.getMessage());
         }
     }
-
 
     private static String generateTransactionId(){
         return "HDFC_TXN" + System.currentTimeMillis();
     }
 
+
     private static void performWithdraw() {
         System.out.println("Enter account number");
         String accountNo = scanner.nextLine().trim();
 
-        Account account = accounts.get(accountNo);
-
-        if(account == null){
-            System.out.println("Account is not registered");
-            return;
-        }
-        System.out.println("Enter the withdrawl amount");
+        System.out.println("Enter withdrawal amount");
         String amountStr = scanner.nextLine().trim();
 
-        try{
+        try (Connection conn = DBConnection.getConnection()) {
             BigDecimal amount = new BigDecimal(amountStr);
 
-            account.withdraw(amount);
+            conn.setAutoCommit(false); // start transaction
+            AccountDAO accountDAO = new AccountDAO(conn);
+            TransactionDAO txnDAO = new TransactionDAO(conn);
+
+            Account account = accountDAO.getAccountByNumber(accountNo);
+            if (account == null) {
+                System.out.println("Account not found");
+                return;
+            }
+
+            if (account.getBalance().compareTo(amount) < 0) {
+                System.out.println("Insufficient balance.");
+                return;
+            }
+
+            // update balance
+            account.setBalance(account.getBalance().subtract(amount));
+            accountDAO.updateBalance(account);
+
+            // log transaction
             String transactionId = generateTransactionId();
+            Transaction transaction = new Transaction(transactionId, accountNo,
+                    TransactionType.WITHDRAWL, amount, LocalDateTime.now());
+            txnDAO.saveTransaction(transaction);
 
-            Transaction transaction = new Transaction(transactionId,accountNo,TransactionType.WITHDRAW, amount, LocalDateTime.now());
-            transactions.add(transaction);
+            conn.commit(); // ✅ commit changes
+            System.out.println("Withdrawal successful! New balance: " + account.getBalance());
 
-            System.out.println("withdrawal successful");
-
-        }catch(InsufficientBalanceException e){
-            System.out.println("Error: "+e.getMessage());
+        } catch (Exception e) {
+            System.out.println("Error during withdrawal: " + e.getMessage());
         }
     }
+
 
     private static void performTransfer() {
-        System.out.println("enter source account number");
+        System.out.println("Enter source account number:");
         String fromAccountNo = scanner.nextLine().trim();
 
-        Account fromAccount = accounts.get(fromAccountNo);
-        if(fromAccount == null){
-            System.out.println("Source account not found");
-            return;
-        }
-
-        System.out.println("enter destination account number");
+        System.out.println("Enter destination account number:");
         String toAccountNo = scanner.nextLine().trim();
 
-        Account toaccount = accounts.get(toAccountNo);
-        if(toaccount == null){
-            System.out.println("Source account not found");
+        if (fromAccountNo.equals(toAccountNo)) {
+            System.out.println("Cannot transfer to the same account.");
             return;
         }
 
-        if(fromAccountNo.equals(toAccountNo)){
-            System.out.println("cannot transfer");
-        }
-
-        System.out.println("Enter amount");
+        System.out.println("Enter amount to transfer:");
         String amountStr = scanner.nextLine().trim();
-        try{
+
+        try {
             BigDecimal amount = new BigDecimal(amountStr);
-            fromAccount.withdraw(amount);
-            toaccount.deposit(amount);
 
-            String transactionId = generateTransactionId();
-            Transaction transaction = new Transaction(transactionId, fromAccountNo, TransactionType.TRANSFER, amount, LocalDateTime.now());
-            transactions.add(transaction);
-            Transaction transaction1 = new Transaction(transactionId, fromAccountNo, TransactionType.TRANSFER, amount, LocalDateTime.now());
-            transactions.add(transaction1);
+            Connection conn = null; // ✅ Declare outside the try block
+            try {
+                conn = DBConnection.getConnection();
+                conn.setAutoCommit(false); // Begin transaction
 
-        }catch(NumberFormatException e){
-            System.out.println("Invalid amount entered");
-        }catch (InsufficientBalanceException e){
-            System.out.println("Error: "+e.getMessage());
+                AccountDAO accountDAO = new AccountDAO(conn);
+                TransactionDAO txnDAO = new TransactionDAO(conn);
+
+                Account fromAccount = accountDAO.getAccountByNumber(fromAccountNo);
+                Account toAccount = accountDAO.getAccountByNumber(toAccountNo);
+
+                if (fromAccount == null || toAccount == null) {
+                    System.out.println("One or both accounts not found.");
+                    conn.rollback();
+                    return;
+                }
+
+                if (fromAccount.getBalance().compareTo(amount) < 0) {
+                    System.out.println("Insufficient balance.");
+                    conn.rollback();
+                    return;
+                }
+
+                // Update balances
+                fromAccount.setBalance(fromAccount.getBalance().subtract(amount));
+                toAccount.setBalance(toAccount.getBalance().add(amount));
+
+                accountDAO.updateBalance(fromAccount);
+                accountDAO.updateBalance(toAccount);
+
+                // Log transaction
+                String txnId = generateTransactionId();
+                Transaction txn = new Transaction(txnId, fromAccountNo, TransactionType.TRANSFER, amount, LocalDateTime.now());
+                txnDAO.saveTransaction(txn);
+
+                conn.commit(); // ✅ Commit the transaction
+                System.out.println("Transfer successful.");
+
+            } catch (Exception e) {
+                if (conn != null) conn.rollback(); // ✅ Rollback on error
+                System.out.println("Error during transfer: " + e.getMessage());
+            } finally {
+                if (conn != null) conn.close(); // ✅ Always close connection
+            }
+
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid amount entered.");
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
         }
     }
-
     private static void viewAccountDetails() {
         System.out.println("Account details");
         System.out.println("Enter account number");
@@ -316,74 +282,148 @@ public class Main {
 
 
     private static void viewTransactionHistory() {
-
-        System.out.println("Transaction history");
-        System.out.println("enter account number");
+        System.out.println("\n ---------- Transaction History --------");
+        System.out.println("Enter account no: ");
         String accountNo = scanner.nextLine().trim();
 
-        Account account = accounts.get(accountNo);
-        if(account==null){
-            System.out.println("account not found");
-            return;
-        }
-        List<Transaction> accountTransactions = transactions.stream()
-                .filter(t -> accountNo.equals(t.getAccountNo()))
-                .sorted(Comparator.comparing(Transaction::getTimestamp).reversed())
-                .collect(Collectors.toList());
+        try (Connection conn = DBConnection.getConnection()) {
+            TransactionDAO txnDAO = new TransactionDAO(conn);
+            List<Transaction> accountTransactions = txnDAO.getTransactionsByAccount(accountNo);
 
-        if(accountTransactions.isEmpty()){
-            System.out.println("No transactions found");
-            return;
-        }
-        System.out.println("\nTransactions for Account: "+accountNo);
-        for(Transaction transaction: accountTransactions){
-            System.out.println(transaction.toString());
-        }
-        Map<TransactionType, Long> transactionSummary = accountTransactions.stream()
-                .collect(Collectors.groupingBy(Transaction::getType, Collectors.counting()));
-        System.out.println("\n == Transaction summary==");
-        transactionSummary.forEach((type, count)->
-                System.out.println(type.getDisplayName()+":"+count));
+            if (accountTransactions.isEmpty()) {
+                System.out.println("No Transaction found!!!");
+                return;
+            }
 
-//        System.out.println("Transaction history");
-//        System.out.println("enter account number");
-//        String accountNo = scanner.nextLine().trim();
-//
-//        Account account = null;
-//        if (accounts instanceof List) {
-//            account=((List<Account>)accounts).stream()
-//                    .filter(acc->acc.getAccountNo().equals(accountNo))
-//                    .findFirst()
-//                    .orElse(null);
-//
-//        }
-//        if(account==null){
-//            System.out.println("account not found");
-//            return;
-//    }
-//        List<Transaction> transaction = transactions.stream()
-//                .filter(t->accountNo.equals(t.getAccountNo())||accountNo.equals((t.getAccountNo())))
-//                .sorted(Comparator.comparing(Transaction::getTimestamp).reversed())
-//                .toList();
-//        if(transaction.isEmpty()){
-//            System.out.println("no transaction found");
-//            return;
-//        }
-//
-//        System.out.println("\nTransaction for account "+accountNo);
-//        for(Transaction t:transaction){
-//            System.out.println(t);
-//        }
-//
-//        Map<TransactionType,Long> transactionSummary=transaction.stream()
-//                .collect(Collectors.groupingBy(Transaction::getType,Collectors.counting()));
-//
-//        System.out.println("\n===Transaction Summary===");
-//        transactionSummary.forEach((type, count)->
-//                System.out.println(type.getDisplayName()+":"+count)
-//        );
+            // Print sorted transactions
+            accountTransactions.stream()
+                    .sorted(Comparator.comparing(Transaction::getTimestamp).reversed())
+                    .forEach(System.out::println);
 
+            // Summary
+            Map<TransactionType, Long> transactionSummary = accountTransactions.stream()
+                    .collect(Collectors.groupingBy(Transaction::getType, Collectors.counting()));
+
+            System.out.println("\n ---------- Transaction Summary --------");
+            transactionSummary.forEach((type, count) ->
+                    System.out.println(type.getDisplayName() + " : " + count + " Transaction"));
+
+        } catch (Exception e) {
+            System.out.println("Error fetching transactions: " + e.getMessage());
+        }
     }
+
+    private static void createAccount() {
+        System.out.println("Creating new account");
+        System.out.println("Please enter customer id");
+        String customerId = scanner.nextLine().trim();
+
+        Customer customer = customers.get(customerId);
+        if (customer == null) {
+            System.out.println("Customer not found");
+            return;
+        }
+
+        System.out.println("Choose account type");
+        System.out.println("1. Savings Account (6% interest rate and min balance of Rs1000)");
+        System.out.println("2. Current Account (4% interest rate and no min balance)");
+        int typeChoice = getInput();
+
+        System.out.println("Enter initial balance");
+        String balance = scanner.nextLine().trim();
+
+        try (Connection conn = DBConnection.getConnection()) {
+            BigDecimal initialBalance = new BigDecimal(balance);
+            String accountNo = generateAccountNo();
+
+            Account account;
+            switch (typeChoice) {
+                case 1:
+                    account = new SavingsAccount(accountNo, customerId, initialBalance);
+                    break;
+                case 2:
+                    account = new CurrentAccount(accountNo, customerId, initialBalance);
+                    break;
+                default:
+                    System.out.println("Invalid account type");
+                    return;
+            }
+
+            // ✅ Save to database
+            AccountDAO accountDAO = new AccountDAO(conn);
+            accountDAO.createAccount(account);
+
+            // (Optional) also keep it in memory if you’re still using accounts map
+            accounts.put(accountNo, account);
+
+            System.out.println("Congratulations!! Account created. Account No: " + accountNo);
+
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid balance amount");
+        } catch (Exception e) {
+            System.out.println("Error creating account: " + e.getMessage());
+        }
+    }
+
+
+    private static String generateAccountNo() {
+        return String.format("%10d", System.currentTimeMillis()%10000000000L);
+    }
+
+    //
+    private static void registerCustomer() {
+        System.out.println("---- Customer Registration ---");
+        System.out.println("Enter customer id");
+        String customerId = scanner.nextLine().trim();
+
+        if (customers.containsKey(customerId)) {
+            System.out.println("Customer already exists");
+            return;
+        }
+
+        System.out.println("Enter name");
+        String name = scanner.nextLine().trim();
+
+        String email;
+        while (true) {
+            System.out.println("Enter email");
+            email = scanner.nextLine().trim();
+            if (email.matches("^[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}$")) break;
+            else System.out.println("Invalid email format.");
+        }
+
+        String phone;
+        while (true) {
+            System.out.println("Enter phone (10 digits)");
+            phone = scanner.nextLine().trim();
+            if (phone.matches("^\\d{10}$")) break;
+            else System.out.println("Invalid phone number.");
+        }
+
+        System.out.println("Enter dob (yyyy-MM-dd)");
+        String dobStr = scanner.nextLine().trim();
+
+        try {
+            LocalDate dateOfBirth = LocalDate.parse(dobStr, dateFormatter);
+
+            Customer customer = new Customer(customerId, name, email, phone, dateOfBirth.toString());
+
+            try (Connection conn = DBConnection.getConnection()) {
+                CustomerDAO customerDAO = new CustomerDAO(conn);
+                customerDAO.createCustomer(customer);
+            }
+
+            customers.put(customerId, customer);
+            System.out.println("Customer registered successfully.");
+
+        } catch (Exception e) {
+            System.out.println("Error registering customer: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+
+
 
     private static int getInput(){
         while(true){

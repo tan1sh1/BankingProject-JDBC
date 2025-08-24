@@ -4,32 +4,40 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 public class Customer {
-    private String CID;
+    private String customerId;
     private String name;
     private String phone;
     private String email;
     private String password;
-    private String dob;
+    private String dateOfBirth;
 
-    public Customer(String customerId, String name, String email, String phone, LocalDate dateOfBirth){
-
-    }
-
-    public Customer(String CID, String cname, String phone, String email, String password, String dob) {
-        this.CID = CID;
-        this.name=name;
+    public Customer(String customerId, String name, String phone, String email, String password, String dateOfBirth) {
+        this.customerId = customerId;
+        this.name = name;
         this.phone = phone;
         this.email = email;
         this.password = password;
-        this.dob = dob;
+        this.dateOfBirth = dateOfBirth;
     }
 
-    public String getCID() {
-        return CID;
+    public Customer(String customerId, String name, String email, String phone, String dateOfBirth) {
+        this.customerId = customerId;
+        this.name = name;
+        this.email = email;
+        this.phone = phone;
+        this.dateOfBirth = dateOfBirth;
     }
 
-    public void setCID(String CID) {
-        this.CID = CID;
+
+    public Customer(String customerId, String name, String email, String phone, LocalDate dateOfBirth) {
+    }
+
+    public String getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(String customerId) {
+        this.customerId = customerId;
     }
 
     public String getName() {
@@ -64,37 +72,40 @@ public class Customer {
         this.password = password;
     }
 
-
-
-    public String getDob() {
-        return dob;
+    public String getDateOfBirth() {
+        return dateOfBirth;
     }
 
-    public void setDob(String dob) {
-        this.dob = dob;
+    public void setDateOfBirth(String dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
     }
 
     @Override
     public String toString() {
         return "Customer{" +
-                "CID='" + CID + '\'' +
+                "customerId='" + customerId + '\'' +
                 ", name='" + name + '\'' +
                 ", phone='" + phone + '\'' +
                 ", email='" + email + '\'' +
                 ", password='" + password + '\'' +
-                ", dob=" + dob +
+                ", dateOfBirth='" + dateOfBirth + '\'' +
                 '}';
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (o == null || this!= o) return false;
-        Customer customer = (Customer) o;
-        return Objects.equals(CID, customer.CID) && Objects.equals(name, customer.name) && Objects.equals(email, customer.email);
+    public boolean equals(Object obj){
+        if(obj == null){
+            return false;
+        }
+        if(this == obj){
+            return true;
+        }
+        Customer customer = (Customer) obj;
+        return Objects.equals(customerId,customer.customerId) && Objects.equals(email, customer.email);
     }
-
     @Override
-    public int hashCode() {
-        return Objects.hash(CID, name, phone, email, password, dob);
+    public int hashCode(){
+        return Objects.hash(customerId,email);
+
     }
 }

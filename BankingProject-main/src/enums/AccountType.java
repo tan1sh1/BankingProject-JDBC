@@ -1,23 +1,20 @@
 package enums;
 
 public enum AccountType {
-    SAVINGS("Savings acc") ,
-    CURRENT("current acc");
+    SAVINGS("Savings Account"),
+    CURRENT("Current Account");
 
-    private final String displayName;
+    private String displayName = "";
 
-    AccountType(String displayName) {
+    AccountType(String displayName){
         this.displayName = displayName;
     }
 
-    public String getDisplayName() {
+    public String getDisplayName(){
         return displayName;
     }
 
-    @Override
-    public String toString() {
-        return "AccountType{" +
-                "displayName='" + displayName + '\'' +
-                '}';
-    }
+//    public String toString{
+//        return displayName;
+//    }
 }
